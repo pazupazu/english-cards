@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>えいごたんごカード</title>
+<style>
+  :root {
+    --lv1: #FF6B6B;
+    --lv2: #F7A740;
+    --lv3: #45B7D1;
+    --bg: #FFF9F0;
+    --card-w: 320px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Segoe UI', 'Hiragino Sans', sans-serif;
+    background: var(--bg);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  /* ── ヘッダー ── */
+  header {
+    width: 100%;
+    background: linear-gradient(135deg, #667eea, #764ba2);
+    color: white;
+    text-align: center;
+    padding: 18px 16px 14px;
+  }
+  header h1 { font-size: 1.6rem; letter-spacing: 2px; }
+  header p  { font-size: .85rem; opacity: .85; margin-top: 4px; }
+
+  /* ── レベル選択 ── */
+  #level-select {
+    display: flex;
+    gap: 10px;
+    padding: 16px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .lv-btn {
+    padding: 10px 22px;
+    border: none;
+    border-radius: 50px;
+    font-size: 1rem;
+    font-weight: bold;
+    cursor: pointer;
+    color: white;
+    transition: transform .15s, opacity .15s;
+    box-shadow: 0 3px 8px rgba(0,0,0,.2);
+  }
+  .lv-btn:hover { transform: translateY(-2px); }
+  .lv-btn.active { outline: 3px solid #333; outline-offset: 2px; }
+  .lv-btn[data-lv="1"] { background: var(--lv1); }
+  .lv-btn[data-lv="2"] { background: var(--lv2); }
+  .lv-btn[data-lv="3"] { background: var(--lv3); }
+  .lv-btn[data-lv="all"] { background: #764ba2; }
+
+  /* ── カテゴリ ── */
+  #category-bar {
+    display: flex;
+    gap: 8px;
+    padding: 0 16px 12px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .cat-btn {
+    padding: 6px 14px;
+    border: 2px solid #ccc;
+    background: white;
+    border-radius: 20px;
+    font-size: .85rem;
+    cursor: pointer;
+    transition: .15s;
+  }
+  .cat-btn.active { background: #764ba2; border-color: #764ba2; color: white; }
+
+  /* ── 進捗バー ── */
+  #progress-wrap {
+    width: min(92%, 400px);
+    margin-bottom: 10px;
+  }
+  #progress-info {
+    display: flex;
+    justify-content: space-between;
+    font-size: .8rem;
+    color: #555;
+    margin-bottom: 4px;
+  }
+  #progress-bar-bg {
+    height: 8px;
+    background: #ddd;
+    border-radius: 4px;
+    overflow: hidden;
+  }
+  #progress-bar {
+    height: 100%;
+    background: linear-gradient(90deg, #667eea, #764ba2);
+    border-radius: 4px;
+    transition: width .4s;
+    width: 0%;
+  }
+
+  /* ── フラッシュカード ── */
+  #card-area {
+    perspective: 1000px;
+    width: var(--card-w);
+    height: 220px;
+    cursor: pointer;
+    margin: 8px 0 16px;
+  }
+  #card-inner {
+    width: 100%;
+    height: 100%;
+    position: relative;
+    transform-style: preserve-3d;
+    transition: transform .5s cubic-bezier(.4,0,.2,1);
+  }
+  #card-inner.flipped { transform: rotateY(180deg); }
+
+  .card-face {
+    position: absolute;
+    inset: 0;
+    border-radius: 20px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    backface-visibility: hidden;
+    box-shadow: 0 6px 20px rgba(0,0,0,.15);
+    user-select: none;
+  }
+  #card-front { background: white; }
+  #card-back  { background: #f0f8ff; transform: rotateY(180deg); }
+
+  .card-level-badge {
+    position: absolute;
+    top: 12px;
+    right: 14px;
+    font-size: .7rem;
+    font-weight: bold;
+    padding: 2px 8px;
+    border-radius: 10px;
+    color: white;
+  }
+  .card-emoji { font-size: 3.2rem; margin-bottom: 8px; }
+  .card-word  { font-size: 2rem; font-weight: bold; color: #333; letter-spacing: 1px; }
+  .card-hint  { font-size: .78rem; color: #888; margin-top: 6px; }
+  .card-jp    { font-size: 1.5rem; font-weight: bold; color: #555; }
+  .card-pronunciation { font-size: 1rem; color: #888; margin-top: 6px; }
+  .card-example { font-size: .8rem; color: #777; margin-top: 10px; text-align: center; padding: 0 20px; }
+
+  /* ── ナビゲーション ── */
+  #nav {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+  }
+  .nav-btn {
+    width: 52px; height: 52px;
+    border: none;
+    border-radius: 50%;
+    font-size: 1.3rem;
+    cursor: pointer;
+    background: white;
+    box-shadow: 0 3px 10px rgba(0,0,0,.15);
+    transition: transform .15s;
+  }
+  .nav-btn:hover { transform: scale(1.1); }
+  #btn-knew, #btn-unknown {
+    width: auto;
+    border-radius: 24px;
+    padding: 12px 20px;
+    font-size: .9rem;
+    font-weight: bold;
+    color: white;
+  }
+  #btn-knew    { background: #4CAF50; }
+  #btn-unknown { background: #FF7043; }
+
+  /* ── 結果 ── */
+  #result-panel {
+    display: none;
+    text-align: center;
+    padding: 20px;
+    animation: fadeIn .4s;
+  }
+  #result-panel h2 { font-size: 2rem; }
+  #result-panel p  { font-size: 1rem; color: #555; margin: 8px 0 16px; }
+  #btn-retry {
+    padding: 12px 32px;
+    background: linear-gradient(135deg,#667eea,#764ba2);
+    color: white;
+    border: none;
+    border-radius: 50px;
+    font-size: 1rem;
+    cursor: pointer;
+  }
+
+  /* ── スタート画面 ── */
+  #start-panel {
+    text-align: center;
+    padding: 20px;
+    max-width: 380px;
+  }
+  #start-panel .emoji-big { font-size: 4rem; }
+  #start-panel h2 { font-size: 1.4rem; margin: 12px 0 8px; }
+  #start-panel p  { color: #666; font-size: .9rem; line-height: 1.6; }
+  #btn-start {
+    margin-top: 20px;
+    padding: 14px 40px;
+    background: linear-gradient(135deg,#667eea,#764ba2);
+    color: white;
+    border: none;
+    border-radius: 50px;
+    font-size: 1.1rem;
+    font-weight: bold;
+    cursor: pointer;
+    box-shadow: 0 4px 14px rgba(102,126,234,.4);
+  }
+
+  /* ── 表面モード切替 ── */
+  #mode-toggle {
+    display: flex;
+    align-items: center;
+    gap: 0;
+    background: #e8e0f0;
+    border-radius: 50px;
+    padding: 3px;
+    margin-bottom: 10px;
+  }
+  .mode-btn {
+    padding: 7px 18px;
+    border: none;
+    border-radius: 50px;
+    font-size: .85rem;
+    font-weight: bold;
+    cursor: pointer;
+    background: transparent;
+    color: #666;
+    transition: .2s;
+  }
+  .mode-btn.active {
+    background: white;
+    color: #764ba2;
+    box-shadow: 0 2px 6px rgba(0,0,0,.15);
+  }
+
+  /* ── 音声ボタン ── */
+  #btn-speak {
+    background: #fff3;
+    border: none;
+    font-size: 1.3rem;
+    cursor: pointer;
+    padding: 4px 10px;
+    border-radius: 10px;
+    position: absolute;
+    top: 12px; left: 14px;
+  }
+
+  @keyframes fadeIn { from { opacity:0; transform:translateY(10px) } to { opacity:1; transform:none } }
+
+  @media (max-width: 400px) {
+    :root { --card-w: 90vw; }
+    .card-word { font-size: 1.6rem; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🌟 えいごたんごカード</h1>
+  <p>小学2年生のための英単語練習</p>
+</header>
+
+<!-- レベル選択 -->
+<div id="level-select">
+  <button class="lv-btn active" data-lv="all">すべて</button>
+  <button class="lv-btn" data-lv="1">⭐ レベル1<br><small>きほん</small></button>
+  <button class="lv-btn" data-lv="2">⭐⭐ レベル2<br><small>ふつう</small></button>
+  <button class="lv-btn" data-lv="3">⭐⭐⭐ レベル3<br><small>むずかしい</small></button>
+</div>
+
+<!-- 表面モード切替 -->
+<div id="mode-toggle">
+  <button class="mode-btn active" data-mode="en">🔤 英語を見て答える</button>
+  <button class="mode-btn" data-mode="jp">🇯🇵 日本語を見て答える</button>
+</div>
+
+<!-- カテゴリフィルタ -->
+<div id="category-bar"></div>
+
+<!-- 進捗 -->
+<div id="progress-wrap">
+  <div id="progress-info">
+    <span id="prog-text">0 / 0</span>
+    <span id="prog-score">✅ 0　❌ 0</span>
+  </div>
+  <div id="progress-bar-bg"><div id="progress-bar"></div></div>
+</div>
+
+<!-- カード -->
+<div id="card-area">
+  <div id="card-inner">
+    <div class="card-face" id="card-front">
+      <button id="btn-speak" title="よみあげる">🔊</button>
+      <span class="card-level-badge" id="badge-front"></span>
+      <div class="card-emoji" id="front-emoji">🌟</div>
+      <div class="card-word" id="front-word">START</div>
+      <div class="card-hint" id="front-hint">タップしてこたえをみる</div>
+    </div>
+    <div class="card-face" id="card-back">
+      <span class="card-level-badge" id="badge-back"></span>
+      <div class="card-emoji" id="back-emoji">🌟</div>
+      <div class="card-jp" id="back-jp">スタート</div>
+      <div class="card-pronunciation" id="back-pron"></div>
+      <div class="card-example" id="back-example"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ナビ -->
+<div id="nav">
+  <button class="nav-btn" id="btn-prev">◀</button>
+  <button class="nav-btn" id="btn-unknown">❌ わからない</button>
+  <button class="nav-btn" id="btn-knew">✅ わかった！</button>
+  <button class="nav-btn" id="btn-next">▶</button>
+</div>
+
+<!-- 結果 -->
+<div id="result-panel">
+  <div style="font-size:3rem" id="result-emoji">🎉</div>
+  <h2 id="result-title">おわり！</h2>
+  <p id="result-msg"></p>
+  <button id="btn-retry">もういちど</button>
+</div>
+
+<script>
+// ======================================================
+// 単語データ
+// level: 1=きほん / 2=ふつう / 3=むずかしい
+// category: 動物/色/数字/食べ物/体/学校/乗り物/自然/形/行動/場所/家族/服/天気
+// ======================================================
+const WORDS = [
+  // ─── Level 1: きほん ───────────────────────────────
+  // 色
+  {w:"red",    jp:"あか",      cat:"色",  lv:1, em:"🔴", pron:"レッド",    ex:"I see a red apple."},
+  {w:"blue",   jp:"あお",      cat:"色",  lv:1, em:"🔵", pron:"ブルー",    ex:"The sky is blue."},
+  {w:"green",  jp:"みどり",    cat:"色",  lv:1, em:"🟢", pron:"グリーン",  ex:"Grass is green."},
+  {w:"yellow", jp:"きいろ",    cat:"色",  lv:1, em:"🟡", pron:"イエロー",  ex:"Lemons are yellow."},
+  {w:"white",  jp:"しろ",      cat:"色",  lv:1, em:"⬜", pron:"ホワイト",  ex:"Snow is white."},
+  {w:"black",  jp:"くろ",      cat:"色",  lv:1, em:"⬛", pron:"ブラック",  ex:"A black cat."},
+  {w:"pink",   jp:"ピンク",    cat:"色",  lv:1, em:"🩷", pron:"ピンク",    ex:"Pink flowers."},
+  {w:"orange", jp:"オレンジ",  cat:"色",  lv:1, em:"🟠", pron:"オレンジ",  ex:"Oranges are orange."},
+  // 数字
+  {w:"one",    jp:"1（いち）", cat:"数字",lv:1, em:"1️⃣", pron:"ワン",     ex:"One sun in the sky."},
+  {w:"two",    jp:"2（に）",   cat:"数字",lv:1, em:"2️⃣", pron:"トゥー",   ex:"Two eyes."},
+  {w:"three",  jp:"3（さん）", cat:"数字",lv:1, em:"3️⃣", pron:"スリー",   ex:"Three little pigs."},
+  {w:"four",   jp:"4（し）",   cat:"数字",lv:1, em:"4️⃣", pron:"フォー",   ex:"Four seasons."},
+  {w:"five",   jp:"5（ご）",   cat:"数字",lv:1, em:"5️⃣", pron:"ファイブ", ex:"Five fingers."},
+  {w:"six",    jp:"6（ろく）", cat:"数字",lv:1, em:"6️⃣", pron:"シックス", ex:"Six legs of an insect."},
+  {w:"seven",  jp:"7（なな）", cat:"数字",lv:1, em:"7️⃣", pron:"セブン",   ex:"Seven days a week."},
+  {w:"eight",  jp:"8（はち）", cat:"数字",lv:1, em:"8️⃣", pron:"エイト",   ex:"Eight planets."},
+  {w:"nine",   jp:"9（きゅう）",cat:"数字",lv:1, em:"9️⃣", pron:"ナイン",  ex:"Nine lives of a cat."},
+  {w:"ten",    jp:"10（じゅう）",cat:"数字",lv:1,em:"🔟", pron:"テン",     ex:"Ten fingers."},
+  // 動物（基本）
+  {w:"cat",    jp:"ねこ",      cat:"動物",lv:1, em:"🐱", pron:"キャット",  ex:"My cat is cute."},
+  {w:"dog",    jp:"いぬ",      cat:"動物",lv:1, em:"🐶", pron:"ドッグ",    ex:"I have a dog."},
+  {w:"fish",   jp:"さかな",    cat:"動物",lv:1, em:"🐟", pron:"フィッシュ",ex:"Fish can swim."},
+  {w:"bird",   jp:"とり",      cat:"動物",lv:1, em:"🐦", pron:"バード",    ex:"A bird can fly."},
+  {w:"rabbit", jp:"うさぎ",    cat:"動物",lv:1, em:"🐰", pron:"ラビット",  ex:"A white rabbit."},
+  {w:"bear",   jp:"くま",      cat:"動物",lv:1, em:"🐻", pron:"ベア",      ex:"A big bear."},
+  // 家族
+  {w:"mom",    jp:"おかあさん",cat:"家族",lv:1, em:"👩", pron:"マム",      ex:"My mom is kind."},
+  {w:"dad",    jp:"おとうさん",cat:"家族",lv:1, em:"👨", pron:"ダッド",    ex:"My dad is tall."},
+  {w:"baby",   jp:"あかちゃん",cat:"家族",lv:1, em:"👶", pron:"ベイビー",  ex:"A cute baby."},
+  // 体
+  {w:"eye",    jp:"め",        cat:"体",  lv:1, em:"👁", pron:"アイ",      ex:"I have two eyes."},
+  {w:"nose",   jp:"はな",      cat:"体",  lv:1, em:"👃", pron:"ノーズ",    ex:"My nose is small."},
+  {w:"mouth",  jp:"くち",      cat:"体",  lv:1, em:"👄", pron:"マウス",    ex:"Open your mouth."},
+  {w:"hand",   jp:"て",        cat:"体",  lv:1, em:"✋", pron:"ハンド",    ex:"Wash your hands."},
+  {w:"foot",   jp:"あし",      cat:"体",  lv:1, em:"🦶", pron:"フット",    ex:"My foot is big."},
+  {w:"head",   jp:"あたま",    cat:"体",  lv:1, em:"🙂", pron:"ヘッド",    ex:"Nod your head."},
+  // 食べ物（基本）
+  {w:"apple",  jp:"りんご",    cat:"食べ物",lv:1, em:"🍎", pron:"アップル",ex:"An apple a day."},
+  {w:"banana", jp:"バナナ",    cat:"食べ物",lv:1, em:"🍌", pron:"バナナ",  ex:"I like bananas."},
+  {w:"milk",   jp:"ぎゅうにゅう",cat:"食べ物",lv:1,em:"🥛",pron:"ミルク", ex:"Drink your milk."},
+  {w:"bread",  jp:"パン",      cat:"食べ物",lv:1, em:"🍞", pron:"ブレッド",ex:"I eat bread."},
+  {w:"water",  jp:"みず",      cat:"食べ物",lv:1, em:"💧", pron:"ウォーター",ex:"Drink water."},
+  {w:"rice",   jp:"ごはん",    cat:"食べ物",lv:1, em:"🍚", pron:"ライス",  ex:"I eat rice."},
+
+  // ─── Level 2: ふつう ───────────────────────────────
+  // 学校
+  {w:"book",     jp:"ほん",      cat:"学校",lv:2, em:"📚", pron:"ブック",    ex:"Read a book."},
+  {w:"pencil",   jp:"えんぴつ",  cat:"学校",lv:2, em:"✏️", pron:"ペンシル",  ex:"Use a pencil."},
+  {w:"eraser",   jp:"けしごむ",  cat:"学校",lv:2, em:"🧹", pron:"イレーザー",ex:"Use an eraser."},
+  {w:"desk",     jp:"つくえ",    cat:"学校",lv:2, em:"🪑", pron:"デスク",    ex:"Sit at your desk."},
+  {w:"teacher",  jp:"せんせい",  cat:"学校",lv:2, em:"👩‍🏫",pron:"ティーチャー",ex:"My teacher is nice."},
+  {w:"school",   jp:"がっこう",  cat:"学校",lv:2, em:"🏫", pron:"スクール",  ex:"I go to school."},
+  {w:"friend",   jp:"ともだち",  cat:"学校",lv:2, em:"👫", pron:"フレンド",  ex:"She is my friend."},
+  {w:"bag",      jp:"かばん",    cat:"学校",lv:2, em:"🎒", pron:"バッグ",    ex:"My bag is heavy."},
+  // 食べ物（中級）
+  {w:"egg",      jp:"たまご",    cat:"食べ物",lv:2, em:"🥚", pron:"エッグ",  ex:"I like eggs."},
+  {w:"cake",     jp:"ケーキ",    cat:"食べ物",lv:2, em:"🎂", pron:"ケイク",  ex:"Birthday cake."},
+  {w:"pizza",    jp:"ピザ",      cat:"食べ物",lv:2, em:"🍕", pron:"ピザ",    ex:"I want pizza."},
+  {w:"juice",    jp:"ジュース",  cat:"食べ物",lv:2, em:"🧃", pron:"ジュース", ex:"Orange juice."},
+  {w:"ice cream",jp:"アイスクリーム",cat:"食べ物",lv:2,em:"🍦",pron:"アイスクリーム",ex:"I love ice cream."},
+  {w:"soup",     jp:"スープ",    cat:"食べ物",lv:2, em:"🍜", pron:"スープ",  ex:"Hot soup."},
+  // 動物（中級）
+  {w:"lion",     jp:"ライオン",  cat:"動物",lv:2, em:"🦁", pron:"ライオン",  ex:"A brave lion."},
+  {w:"elephant", jp:"ぞう",      cat:"動物",lv:2, em:"🐘", pron:"エレファント",ex:"Big elephant."},
+  {w:"monkey",   jp:"さる",      cat:"動物",lv:2, em:"🐒", pron:"マンキー",  ex:"Funny monkey."},
+  {w:"horse",    jp:"うま",      cat:"動物",lv:2, em:"🐴", pron:"ホース",    ex:"A fast horse."},
+  {w:"cow",      jp:"うし",      cat:"動物",lv:2, em:"🐄", pron:"カウ",      ex:"The cow gives milk."},
+  {w:"frog",     jp:"かえる",    cat:"動物",lv:2, em:"🐸", pron:"フロッグ",  ex:"A green frog."},
+  // 乗り物
+  {w:"car",      jp:"くるま",    cat:"乗り物",lv:2, em:"🚗", pron:"カー",    ex:"A red car."},
+  {w:"bus",      jp:"バス",      cat:"乗り物",lv:2, em:"🚌", pron:"バス",    ex:"Take the bus."},
+  {w:"train",    jp:"でんしゃ",  cat:"乗り物",lv:2, em:"🚃", pron:"トレイン", ex:"I ride the train."},
+  {w:"bike",     jp:"じてんしゃ",cat:"乗り物",lv:2, em:"🚲", pron:"バイク",  ex:"Ride a bike."},
+  {w:"plane",    jp:"ひこうき",  cat:"乗り物",lv:2, em:"✈️", pron:"プレイン", ex:"The plane is fast."},
+  {w:"ship",     jp:"ふね",      cat:"乗り物",lv:2, em:"🚢", pron:"シップ",  ex:"A big ship."},
+  // 天気
+  {w:"sunny",    jp:"はれ",      cat:"天気",lv:2, em:"☀️", pron:"サニー",   ex:"It is sunny today."},
+  {w:"rainy",    jp:"あめ",      cat:"天気",lv:2, em:"🌧️", pron:"レイニー", ex:"A rainy day."},
+  {w:"cloudy",   jp:"くもり",    cat:"天気",lv:2, em:"☁️", pron:"クラウディ",ex:"It's cloudy."},
+  {w:"snowy",    jp:"ゆき",      cat:"天気",lv:2, em:"❄️", pron:"スノーウィ",ex:"A snowy day."},
+  {w:"windy",    jp:"かぜが強い",cat:"天気",lv:2, em:"🌬️", pron:"ウィンディ",ex:"It's very windy."},
+  // 場所
+  {w:"park",     jp:"こうえん",  cat:"場所",lv:2, em:"🌳", pron:"パーク",   ex:"Play in the park."},
+  {w:"store",    jp:"おみせ",    cat:"場所",lv:2, em:"🏪", pron:"ストア",   ex:"Go to the store."},
+  {w:"house",    jp:"いえ",      cat:"場所",lv:2, em:"🏠", pron:"ハウス",   ex:"My house is small."},
+  {w:"hospital", jp:"びょういん",cat:"場所",lv:2, em:"🏥", pron:"ホスピタル",ex:"Go to the hospital."},
+
+  // ─── Level 3: むずかしい ───────────────────────────
+  // 行動
+  {w:"run",      jp:"はしる",    cat:"行動",lv:3, em:"🏃", pron:"ラン",     ex:"I can run fast."},
+  {w:"jump",     jp:"とぶ",      cat:"行動",lv:3, em:"🦘", pron:"ジャンプ", ex:"Jump high!"},
+  {w:"swim",     jp:"およぐ",    cat:"行動",lv:3, em:"🏊", pron:"スウィム", ex:"I swim every day."},
+  {w:"sing",     jp:"うたう",    cat:"行動",lv:3, em:"🎤", pron:"スィング", ex:"Sing a song."},
+  {w:"dance",    jp:"おどる",    cat:"行動",lv:3, em:"💃", pron:"ダンス",   ex:"Let's dance!"},
+  {w:"draw",     jp:"えをかく",  cat:"行動",lv:3, em:"🎨", pron:"ドロー",   ex:"I draw pictures."},
+  {w:"read",     jp:"よむ",      cat:"行動",lv:3, em:"📖", pron:"リード",   ex:"I read books."},
+  {w:"write",    jp:"かく",      cat:"行動",lv:3, em:"✍️", pron:"ライト",   ex:"Write your name."},
+  {w:"eat",      jp:"たべる",    cat:"行動",lv:3, em:"😋", pron:"イート",   ex:"I eat breakfast."},
+  {w:"sleep",    jp:"ねる",      cat:"行動",lv:3, em:"😴", pron:"スリープ", ex:"I sleep early."},
+  {w:"play",     jp:"あそぶ",    cat:"行動",lv:3, em:"⚽", pron:"プレイ",   ex:"Let's play!"},
+  {w:"study",    jp:"べんきょうする",cat:"行動",lv:3,em:"📝",pron:"スタディ",ex:"I study English."},
+  // 自然
+  {w:"flower",   jp:"はな",      cat:"自然",lv:3, em:"🌸", pron:"フラワー", ex:"Pretty flowers."},
+  {w:"tree",     jp:"き",        cat:"自然",lv:3, em:"🌳", pron:"トゥリー", ex:"A tall tree."},
+  {w:"river",    jp:"かわ",      cat:"自然",lv:3, em:"🏞️", pron:"リバー",   ex:"By the river."},
+  {w:"mountain", jp:"やま",      cat:"自然",lv:3, em:"⛰️", pron:"マウンテン",ex:"A high mountain."},
+  {w:"sun",      jp:"たいよう",  cat:"自然",lv:3, em:"☀️", pron:"サン",     ex:"The sun is bright."},
+  {w:"moon",     jp:"つき",      cat:"自然",lv:3, em:"🌙", pron:"ムーン",   ex:"Full moon tonight."},
+  {w:"star",     jp:"ほし",      cat:"自然",lv:3, em:"⭐", pron:"スター",   ex:"Stars shine at night."},
+  {w:"sea",      jp:"うみ",      cat:"自然",lv:3, em:"🌊", pron:"シー",     ex:"I love the sea."},
+  // 形
+  {w:"big",      jp:"おおきい",  cat:"形",  lv:3, em:"🔝", pron:"ビッグ",   ex:"A big elephant."},
+  {w:"small",    jp:"ちいさい",  cat:"形",  lv:3, em:"🔽", pron:"スモール", ex:"A small cat."},
+  {w:"long",     jp:"ながい",    cat:"形",  lv:3, em:"📏", pron:"ロング",   ex:"A long neck."},
+  {w:"short",    jp:"みじかい",  cat:"形",  lv:3, em:"📐", pron:"ショート", ex:"Short hair."},
+  {w:"fast",     jp:"はやい",    cat:"形",  lv:3, em:"⚡", pron:"ファスト", ex:"A fast runner."},
+  {w:"slow",     jp:"おそい",    cat:"形",  lv:3, em:"🐢", pron:"スロー",   ex:"A slow turtle."},
+  {w:"hot",      jp:"あつい",    cat:"形",  lv:3, em:"🔥", pron:"ホット",   ex:"Hot summer."},
+  {w:"cold",     jp:"さむい",    cat:"形",  lv:3, em:"🥶", pron:"コールド", ex:"Cold winter."},
+  {w:"happy",    jp:"うれしい",  cat:"形",  lv:3, em:"😄", pron:"ハッピー", ex:"I am happy."},
+  {w:"sad",      jp:"かなしい",  cat:"形",  lv:3, em:"😢", pron:"サッド",   ex:"Don't be sad."},
+  // 家族（発展）
+  {w:"brother",  jp:"おにいさん・おとうと",cat:"家族",lv:3,em:"👦",pron:"ブラザー",ex:"My brother is funny."},
+  {w:"sister",   jp:"おねえさん・いもうと",cat:"家族",lv:3,em:"👧",pron:"シスター",ex:"My sister is kind."},
+  {w:"grandfather",jp:"おじいさん",cat:"家族",lv:3,em:"👴",pron:"グランドファーザー",ex:"My grandfather is wise."},
+  {w:"grandmother",jp:"おばあさん",cat:"家族",lv:3,em:"👵",pron:"グランドマザー",ex:"I love my grandmother."},
+];
+
+// ======================================================
+// アプリロジック
+// ======================================================
+const LEVEL_COLOR = { 1: "#FF6B6B", 2: "#F7A740", 3: "#45B7D1" };
+const LEVEL_LABEL = { 1: "⭐ きほん", 2: "⭐⭐ ふつう", 3: "⭐⭐⭐ むずかしい" };
+
+let deck = [];
+let idx = 0;
+let knew = 0, unknown = 0;
+let flipped = false;
+let activeLv = "all";
+let activeCat = "all";
+let frontMode = "en"; // "en" = 表面が英語, "jp" = 表面が日本語
+
+// DOM
+const cardInner   = document.getElementById("card-inner");
+const frontEmoji  = document.getElementById("front-emoji");
+const frontWord   = document.getElementById("front-word");
+const frontHint   = document.getElementById("front-hint");
+const backEmoji   = document.getElementById("back-emoji");
+const backJp      = document.getElementById("back-jp");
+const backPron    = document.getElementById("back-pron");
+const backExample = document.getElementById("back-example");
+const badgeFront  = document.getElementById("badge-front");
+const badgeBack   = document.getElementById("badge-back");
+const progText    = document.getElementById("prog-text");
+const progScore   = document.getElementById("prog-score");
+const progressBar = document.getElementById("progress-bar");
+const resultPanel = document.getElementById("result-panel");
+const navEl       = document.getElementById("nav");
+const catBar      = document.getElementById("category-bar");
+const cardArea    = document.getElementById("card-area");
+
+function buildDeck() {
+  deck = WORDS.filter(w => {
+    const lvOk  = activeLv === "all" || String(w.lv) === String(activeLv);
+    const catOk = activeCat === "all" || w.cat === activeCat;
+    return lvOk && catOk;
+  });
+  shuffle(deck);
+  idx = 0; knew = 0; unknown = 0;
+  resultPanel.style.display = "none";
+  navEl.style.display = "flex";
+  cardArea.style.display = "block";
+  showCard();
+}
+
+function shuffle(arr) {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+}
+
+function showCard() {
+  if (!deck.length) return;
+  if (idx >= deck.length) { showResult(); return; }
+  const w = deck[idx];
+  const col = LEVEL_COLOR[w.lv];
+
+  if (frontMode === "en") {
+    // 表面: 英語 / 裏面: 日本語
+    frontEmoji.textContent = w.em;
+    frontWord.textContent  = w.w;
+    frontHint.textContent  = "タップしてこたえをみる";
+    badgeFront.textContent = LEVEL_LABEL[w.lv];
+
+    backEmoji.textContent   = w.em;
+    backJp.textContent      = w.jp;
+    backPron.textContent    = "【 " + w.pron + " 】";
+    backExample.textContent = w.ex ? '"' + w.ex + '"' : "";
+    badgeBack.textContent   = w.cat;
+  } else {
+    // 表面: 日本語 / 裏面: 英語
+    frontEmoji.textContent = w.em;
+    frontWord.textContent  = w.jp;
+    frontHint.textContent  = "タップしてえいごをみる";
+    badgeFront.textContent = LEVEL_LABEL[w.lv];
+
+    backEmoji.textContent   = w.em;
+    backJp.textContent      = w.w;
+    backPron.textContent    = "【 " + w.pron + " 】";
+    backExample.textContent = w.ex ? '"' + w.ex + '"' : "";
+    badgeBack.textContent   = w.cat;
+  }
+  badgeFront.style.background = col;
+  badgeBack.style.background  = col;
+
+  // reset flip
+  flipped = false;
+  cardInner.classList.remove("flipped");
+
+  // progress
+  progText.textContent  = (idx + 1) + " / " + deck.length;
+  progScore.textContent = "✅ " + knew + "　❌ " + unknown;
+  progressBar.style.width = (idx / deck.length * 100) + "%";
+}
+
+function flipCard() {
+  flipped = !flipped;
+  cardInner.classList.toggle("flipped", flipped);
+  if (flipped) frontHint.textContent = "タップしてもどる";
+  else         frontHint.textContent = "タップしてこたえをみる";
+}
+
+function goNext(result) {
+  if (result === "knew")    knew++;
+  if (result === "unknown") unknown++;
+  idx++;
+  showCard();
+}
+
+function showResult() {
+  cardArea.style.display = "none";
+  navEl.style.display    = "none";
+  resultPanel.style.display = "block";
+  progressBar.style.width = "100%";
+  progText.textContent   = deck.length + " / " + deck.length;
+  progScore.textContent  = "✅ " + knew + "　❌ " + unknown;
+
+  const pct = Math.round(knew / deck.length * 100);
+  let emoji = "😅", title = "もう一度チャレンジ！", msg;
+  if (pct >= 90) { emoji = "🏆"; title = "すごい！パーフェクトに近い！"; }
+  else if (pct >= 70) { emoji = "🎉"; title = "よくできました！"; }
+  else if (pct >= 50) { emoji = "😊"; title = "がんばりました！"; }
+  msg = deck.length + "まいのうち " + knew + "まいわかりました！（" + pct + "%）";
+
+  document.getElementById("result-emoji").textContent = emoji;
+  document.getElementById("result-title").textContent  = title;
+  document.getElementById("result-msg").textContent    = msg;
+}
+
+function buildCatBar() {
+  const cats = ["all", ...new Set(
+    WORDS
+      .filter(w => activeLv === "all" || String(w.lv) === String(activeLv))
+      .map(w => w.cat)
+  )];
+  catBar.innerHTML = "";
+  cats.forEach(c => {
+    const btn = document.createElement("button");
+    btn.className = "cat-btn" + (c === activeCat ? " active" : "");
+    btn.textContent = c === "all" ? "すべてのカテゴリ" : c;
+    btn.dataset.cat = c;
+    btn.addEventListener("click", () => {
+      activeCat = c;
+      document.querySelectorAll(".cat-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      buildDeck();
+    });
+    catBar.appendChild(btn);
+  });
+}
+
+function speak(text) {
+  if (!window.speechSynthesis) return;
+  window.speechSynthesis.cancel();
+  const utt = new SpeechSynthesisUtterance(text);
+  utt.lang = "en-US";
+  utt.rate = 0.85;
+  window.speechSynthesis.speak(utt);
+}
+
+// ── イベント ──
+cardArea.addEventListener("click", flipCard);
+
+document.getElementById("btn-speak").addEventListener("click", e => {
+  e.stopPropagation();
+  if (deck[idx]) speak(deck[idx].w); // 常に英単語を読み上げ
+});
+
+document.getElementById("btn-next").addEventListener("click", () => goNext(null));
+document.getElementById("btn-prev").addEventListener("click", () => {
+  if (idx > 0) { idx--; showCard(); }
+});
+document.getElementById("btn-knew").addEventListener("click", () => goNext("knew"));
+document.getElementById("btn-unknown").addEventListener("click", () => goNext("unknown"));
+document.getElementById("btn-retry").addEventListener("click", () => buildDeck());
+
+document.querySelectorAll(".lv-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    activeLv = btn.dataset.lv;
+    activeCat = "all";
+    document.querySelectorAll(".lv-btn").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    buildCatBar();
+    buildDeck();
+  });
+});
+
+document.querySelectorAll(".mode-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    frontMode = btn.dataset.mode;
+    document.querySelectorAll(".mode-btn").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    buildDeck();
+  });
+});
+
+// ── 初期化 ──
+buildCatBar();
+buildDeck();
+</script>
+</body>
+</html>
